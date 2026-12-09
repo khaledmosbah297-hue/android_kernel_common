@@ -3,7 +3,7 @@ name: Build Sky Kernel with AR9271 Support
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, android12-5.10-sky ]
 
 jobs:
   build:
