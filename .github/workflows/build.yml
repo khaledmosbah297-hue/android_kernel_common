@@ -1,7 +1,9 @@
-name: Build GKI Kernel
+name: Build Sky Kernel with AR9271 Support
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
@@ -10,28 +12,35 @@ jobs:
       - name: Checkout kernel source
         uses: actions/checkout@v4
         with:
-          ref: android12-5.10-sky
-          fetch-depth: 1
+          path: kernel_src
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 zip clang lld llvm gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+          sudo apt-get install -y bc bison flex libssl-dev make clang lld llvm gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu cpio zip
 
-      - name: Build kernel Image
-        env:
-          ARCH: arm64
-          SUBARCH: arm64
-          CROSS_COMPILE: aarch64-linux-gnu-
-          LLVM: 1
-          LLVM_IAS: 1
-          FLAGS: "-Wno-default-const-init-var-unsafe -Wno-default-const-init-field-unsafe -Wno-uninitialized-const-pointer"
+      - name: Configure kernel keeping module support and enabling AR9271
+        working-directory: kernel_src
         run: |
-          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld KCFLAGS="$FLAGS" gki_defconfig
-          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld KCFLAGS="$FLAGS"
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld gki_defconfig
+          ./scripts/config --file out/.config -e CONFIG_MODULES -e CONFIG_MODULE_UNLOAD -e CONFIG_CFG80211 -e CONFIG_MAC80211 -e CONFIG_ATH_COMMON -e CONFIG_ATH9K_HW -e CONFIG_ATH9K_HTC
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld olddefconfig
 
-      - name: Upload kernel Image artifact
+      - name: Build Image and KO modules
+        working-directory: kernel_src
+        run: |
+          make -j$(nproc) O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LLVM=1 LLVM_IAS=1 CC=clang LD=ld.lld KCFLAGS="-Wno-default-const-init-var-unsafe -Wno-default-const-init-field-unsafe -Wno-uninitialized-const-pointer" Image modules
+
+      - name: Collect outputs
+        working-directory: kernel_src
+        run: |
+          mkdir -p ../artifact_out
+          cp out/arch/arm64/boot/Image ../artifact_out/
+          find out -name "*.ko" -exec cp {} ../artifact_out/ \;
+          ls -lh ../artifact_out/
+
+      - name: Upload Kernel and Modules
         uses: actions/upload-artifact@v4
         with:
-          name: kernel-image-arm64
-          path: out/arch/arm64/boot/Image
+          name: sky-ar9271-build
+          path: artifact_out/
