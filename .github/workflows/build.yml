@@ -7,26 +7,20 @@ jobs:
   build-modules:
     runs-on: ubuntu-22.04
     steps:
-      - name: Install dependencies
+      - name: Install dependencies and cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential curl flex git libssl-dev libelf-dev python3 zip wget
-
-      - name: Download Official Android Clang r416183b (12.0.5)
-        run: |
-          mkdir -p toolchain && cd toolchain
-          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/android-12.1.0_r27/clang-r416183b.tar.gz
-          tar -xzf clang-r416183b.tar.gz
+          sudo apt-get install -y bc bison build-essential clang lld llvm curl flex git libssl-dev libelf-dev python3 zip wget gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
       - name: Clone Android12-5.10 Kernel Source
         run: |
           git clone --depth=1 -b android12-5.10 https://android.googlesource.com/kernel/common kernel
 
-      - name: Configure and Build Modules
+      - name: Fix Kconfig assembler check and Configure
         run: |
-          export PATH="$PWD/toolchain/bin:$PATH"
           cd kernel
-          make ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+          sed -i 's/cc-option,-fno-integrated-as/as-option,-no-integrated-as/g' scripts/Kconfig.include || true
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- gki_defconfig
           ./scripts/config --set-str CONFIG_LOCALVERSION "-android12-9-00012-g730d06ec05ff-ab15159037"
           ./scripts/config --disable CONFIG_LOCALVERSION_AUTO
           ./scripts/config --enable CONFIG_MODULES
@@ -36,8 +30,12 @@ jobs:
           ./scripts/config --module CONFIG_ATH9K_HTC
           ./scripts/config --module CONFIG_RTL8187
           ./scripts/config --module CONFIG_RTL8XXXU
-          make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 modules
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+
+      - name: Build Modules
+        run: |
+          cd kernel
+          make -j$(nproc) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-Wno-error" modules
 
       - name: Package Modules and Firmware
         run: |
