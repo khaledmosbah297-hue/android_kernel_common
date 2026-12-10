@@ -12,9 +12,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential clang lld llvm curl flex git libssl-dev libelf-dev python3 zip wget gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
-      - name: Clone Android12-5.10 Kernel Source
+      - name: Clone Exact Kernel Tag android12-5.10.246
         run: |
-          git clone --depth=1 -b android12-5.10 https://android.googlesource.com/kernel/common kernel
+          git clone --depth=1 -b android12-5.10.246 https://android.googlesource.com/kernel/common kernel || git clone --depth=1 -b android12-5.10 https://android.googlesource.com/kernel/common kernel
 
       - name: Fix Kconfig assembler check and Configure
         run: |
@@ -27,9 +27,6 @@ jobs:
           ./scripts/config --enable CONFIG_MODVERSIONS
           ./scripts/config --module CONFIG_CFG80211
           ./scripts/config --module CONFIG_MAC80211
-          ./scripts/config --module CONFIG_ATH9K_HTC
-          ./scripts/config --module CONFIG_RTL8187
-          ./scripts/config --module CONFIG_RTL8XXXU
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 
       - name: Build Modules
