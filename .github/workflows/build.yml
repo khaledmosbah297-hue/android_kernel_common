@@ -1,4 +1,4 @@
-name: Build AR9271 Modules for 5.10.236
+name: Build Wi-Fi Modules for 5.10.246
 
 on:
   workflow_dispatch:
@@ -7,16 +7,14 @@ jobs:
   build-modules:
     runs-on: ubuntu-22.04
     steps:
-      - name: Install build dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libelf-dev python3 zip wget
+          sudo apt-get install -y bc bison build-essential curl flex git libssl-dev libelf-dev python3 zip wget
 
-      - name: Download Android Clang r416183b (12.0.5)
+      - name: Download Official Android Clang r416183b (12.0.5)
         run: |
-          mkdir -p toolchain
-          cd toolchain
-          wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r416183b.tar.gz || \
+          mkdir -p toolchain && cd toolchain
           wget -q https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/android-12.1.0_r27/clang-r416183b.tar.gz
           tar -xzf clang-r416183b.tar.gz
 
@@ -29,26 +27,28 @@ jobs:
           export PATH="$PWD/toolchain/bin:$PATH"
           cd kernel
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
-          ./scripts/config --set-str CONFIG_LOCALVERSION "-android12-9-00020-gf997514b333d-ab13743839"
+          ./scripts/config --set-str CONFIG_LOCALVERSION "-android12-9-00012-g730d06ec05ff-ab15159037"
           ./scripts/config --disable CONFIG_LOCALVERSION_AUTO
           ./scripts/config --enable CONFIG_MODULES
           ./scripts/config --enable CONFIG_MODVERSIONS
           ./scripts/config --module CONFIG_CFG80211
           ./scripts/config --module CONFIG_MAC80211
           ./scripts/config --module CONFIG_ATH9K_HTC
+          ./scripts/config --module CONFIG_RTL8187
+          ./scripts/config --module CONFIG_RTL8XXXU
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
           make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 modules
 
       - name: Package Modules and Firmware
         run: |
-          mkdir -p out_ar9271
-          find kernel -name "*.ko" -exec cp {} out_ar9271/ \;
-          wget -q -O out_ar9271/htc_9271.fw https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/ath9k_htc/htc_9271-1.4.0.fw
-          cd out_ar9271
-          zip -r ../ar9271-5.10.236-modules.zip .
+          mkdir -p out_wifi
+          find kernel -name "*.ko" -exec cp {} out_wifi/ \;
+          wget -q -O out_wifi/htc_9271.fw https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/ath9k_htc/htc_9271-1.4.0.fw
+          cd out_wifi
+          zip -r ../wifi-5.10.246-modules.zip .
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ar9271-5.10.236-modules
-          path: ar9271-5.10.236-modules.zip
+          name: wifi-5.10.246-modules
+          path: wifi-5.10.246-modules.zip
