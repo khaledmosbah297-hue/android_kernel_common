@@ -12,9 +12,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential clang lld llvm curl flex git libssl-dev libelf-dev python3 zip wget gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
 
-      - name: Clone Exact Kernel Tag android12-5.10.246
+      - name: Clone Android12-5.10 at Exact Tag 5.10.246
         run: |
-          git clone --depth=1 -b android12-5.10.246 https://android.googlesource.com/kernel/common kernel || git clone --depth=1 -b android12-5.10 https://android.googlesource.com/kernel/common kernel
+          git clone --depth=50 -b android12-5.10 https://android.googlesource.com/kernel/common kernel
+          cd kernel
+          git fetch --tags --depth=50
+          TAG=$(git tag -l "*5.10.246*" | tail -n 1)
+          echo "Selected tag: $TAG"
+          if [ -n "$TAG" ]; then
+            git checkout "$TAG"
+          else
+            COMMIT=$(git log --grep="5.10.246" -n 1 --format="%H" || true)
+            [ -n "$COMMIT" ] && git checkout "$COMMIT"
+          fi
 
       - name: Fix Kconfig assembler check and Configure
         run: |
